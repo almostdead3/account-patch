@@ -3,7 +3,7 @@ name: Account debug patch
 # Takes Account.apk from a release of this repo, prints the Account app's own encrypted log lines in plain text (logcat tag OPDBG);
 # and uploads the result.
 # Only the classes*.dex files are replaced; resources and META-INF stay exactly
-# as in your original APK. Needs patch_account_log.py in the repo root.
+# as in your original APK. Needs patch_account_nologout.py and patch_account_log.py in the repo root.
 
 on:
   workflow_dispatch:
@@ -16,6 +16,10 @@ on:
         description: "APK file name inside the release"
         required: true
         default: "Account.apk"
+      patch:
+        description: "Patch scripts from the repo root, space separated, applied in this order"
+        required: true
+        default: "patch_account_nologout.py patch_account_log.py"
 
 jobs:
   build:
@@ -50,8 +54,12 @@ jobs:
       - name: Decode (smali only, resources untouched)
         run: java -jar apktool.jar d -r -f -o dec original.apk
 
-      - name: Apply debug patch
-        run: python3 -I patch_account_log.py dec
+      - name: Apply patches
+        run: |
+          for p in ${{ inputs.patch }}; do
+            echo "== $p"
+            python3 -I "$p" dec
+          done
 
       - name: Rebuild and swap all classes*.dex into the ORIGINAL apk
         run: |
